@@ -22,6 +22,7 @@ class ProcessRunnableCommand extends Command
         $schedules = Schedule::query()
             ->with('tasks')
             ->whereRelation('server', fn (Builder $builder) => $builder->whereNull('status'))
+            ->whereRelation('server.node', 'maintenance_mode', false)
             ->where('is_active', true)
             ->where('is_processing', false)
             ->whereRaw('next_run_at <= NOW()')
