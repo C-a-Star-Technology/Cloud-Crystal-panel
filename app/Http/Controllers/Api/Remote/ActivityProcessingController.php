@@ -22,7 +22,11 @@ class ActivityProcessingController extends Controller
         /** @var \Pterodactyl\Models\Node $node */
         $node = $request->attributes->get('node');
 
-        $servers = $node->servers()->whereIn('uuid', $request->servers())->get()->keyBy('uuid');
+        $servers = $node->servers()
+            ->whereIn('uuid', $request->servers())
+            ->with('subusers:id,server_id,user_id')
+            ->get()
+            ->keyBy('uuid');
         $users = User::query()->whereIn('uuid', $request->users())->get()->keyBy('uuid');
 
         $logs = [];
@@ -59,7 +63,9 @@ class ActivityProcessingController extends Controller
                 'timestamp' => $when->setTimezone($tz),
             ];
 
-            if ($user = $users->get($datum['user'])) {
+            // A node can report events for its servers, but cannot attribute them to unrelated users.
+            $user = $users->get($datum['user'] ?? '');
+            if ($user && ($user->id === $server->owner_id || $server->subusers->contains('user_id', $user->id))) {
                 $log['actor_id'] = $user->id;
                 $log['actor_type'] = $user->getMorphClass();
             }
