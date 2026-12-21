@@ -12,6 +12,7 @@ import http from '@/api/http';
 import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
 import Tooltip from '@/components/elements/tooltip/Tooltip';
 import Avatar from '@/components/Avatar';
+import { clearNewFileDrafts } from '@/lib/newFileDrafts';
 
 const RightNavigation = styled.div`
     & > a,
@@ -40,6 +41,7 @@ export default () => {
     const onTriggerLogout = () => {
         setIsLoggingOut(true);
         http.post('/auth/logout').finally(() => {
+            clearNewFileDrafts();
             // @ts-expect-error this is valid
             window.location = '/';
         });

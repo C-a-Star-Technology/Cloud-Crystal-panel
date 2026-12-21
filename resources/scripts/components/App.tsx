@@ -14,6 +14,7 @@ import AuthenticatedRoute from '@/components/elements/AuthenticatedRoute';
 import { ServerContext } from '@/state/server';
 import '@/assets/tailwind.css';
 import Spinner from '@/components/elements/Spinner';
+import { clearNewFileDrafts } from '@/lib/newFileDrafts';
 
 const DashboardRouter = lazy(() => import(/* webpackChunkName: "dashboard" */ '@/routers/DashboardRouter'));
 const ServerRouter = lazy(() => import(/* webpackChunkName: "server" */ '@/routers/ServerRouter'));
@@ -35,6 +36,8 @@ interface ExtendedWindow extends Window {
     };
 }
 
+// Authentication changes load a new document. Purge drafts that do not belong to its account.
+clearNewFileDrafts((window as ExtendedWindow).PterodactylUser?.uuid);
 setupInterceptors(history);
 
 const App = () => {
