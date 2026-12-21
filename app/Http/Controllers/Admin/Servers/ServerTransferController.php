@@ -6,15 +6,16 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Pterodactyl\Enum\JwtScope;
 use Pterodactyl\Models\Server;
+use Pterodactyl\Models\Allocation;
 use Illuminate\Http\RedirectResponse;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Models\ServerTransfer;
 use Illuminate\Database\ConnectionInterface;
 use Pterodactyl\Http\Controllers\Controller;
+use Pterodactyl\Exceptions\DisplayException;
 use Pterodactyl\Services\Nodes\NodeJWTService;
 use Pterodactyl\Repositories\Eloquent\NodeRepository;
 use Pterodactyl\Repositories\Wings\DaemonTransferRepository;
-use Pterodactyl\Contracts\Repository\AllocationRepositoryInterface;
 
 class ServerTransferController extends Controller
 {
@@ -23,7 +24,6 @@ class ServerTransferController extends Controller
      */
     public function __construct(
         private AlertsMessageBag $alert,
-        private AllocationRepositoryInterface $allocationRepository,
         private ConnectionInterface $connection,
         private DaemonTransferRepository $daemonTransferRepository,
         private NodeJWTService $nodeJWTService,
@@ -56,9 +56,11 @@ class ServerTransferController extends Controller
             return redirect()->route('admin.servers.view.manage', $server->id);
         }
 
-        $server->validateTransferState();
-
         $this->connection->transaction(function () use ($server, $node_id, $allocation_id, $additional_allocations) {
+            // Capture the allocation list before client mutations can change it.
+            $server = Server::query()->lockForUpdate()->findOrFail($server->id);
+            $server->validateTransferState();
+
             // Create a new ServerTransfer entry.
             $transfer = new ServerTransfer();
 
@@ -98,22 +100,16 @@ class ServerTransferController extends Controller
      */
     private function assignAllocationsToServer(Server $server, int $node_id, int $allocation_id, array $additional_allocations)
     {
-        $allocations = $additional_allocations;
-        $allocations[] = $allocation_id;
+        $allocations = Allocation::query()
+            ->where('node_id', $node_id)
+            ->whereKey(array_merge([$allocation_id], $additional_allocations))
+            ->whereNull('server_id');
 
-        $unassigned = $this->allocationRepository->getUnassignedAllocationIds($node_id);
-
-        $updateIds = [];
-        foreach ($allocations as $allocation) {
-            if (!in_array($allocation, $unassigned)) {
-                continue;
-            }
-
-            $updateIds[] = $allocation;
+        $available = (clone $allocations)->lockForUpdate()->pluck('id');
+        if (!$available->contains($allocation_id)) {
+            throw new DisplayException('The requested default allocation is no longer available on the destination node.');
         }
 
-        if (!empty($updateIds)) {
-            $this->allocationRepository->updateWhereIn('id', $updateIds, ['server_id' => $server->id]);
-        }
+        $allocations->whereKey($available->all())->update(['server_id' => $server->id]);
     }
 }

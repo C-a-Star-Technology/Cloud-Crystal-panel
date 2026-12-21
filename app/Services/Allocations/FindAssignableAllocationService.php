@@ -101,13 +101,14 @@ class FindAssignableAllocationService
             'allocation_ports' => [$port],
         ]);
 
-        /** @var Allocation $allocation */
+        // AssignmentService ignores duplicate inserts. A concurrent request may already own this port.
         $allocation = $server->node->allocations()
             ->lockForUpdate()
             ->where('ip', $server->allocation->ip)
             ->where('port', $port)
-            ->firstOrFail();
+            ->whereNull('server_id')
+            ->first();
 
-        return $allocation;
+        return $allocation ?? throw new NoAutoAllocationSpaceAvailableException();
     }
 }

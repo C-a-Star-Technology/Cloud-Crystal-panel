@@ -8,7 +8,7 @@ use Pterodactyl\Facades\Activity;
 use Pterodactyl\Models\Allocation;
 use Illuminate\Database\ConnectionInterface;
 use Pterodactyl\Exceptions\DisplayException;
-use Pterodactyl\Repositories\Eloquent\ServerRepository;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Pterodactyl\Transformers\Api\Client\AllocationTransformer;
 use Pterodactyl\Http\Controllers\Api\Client\ClientApiController;
 use Pterodactyl\Services\Allocations\FindAssignableAllocationService;
@@ -26,7 +26,6 @@ class NetworkAllocationController extends ClientApiController
     public function __construct(
         protected readonly ConnectionInterface $connection,
         private FindAssignableAllocationService $assignableAllocationService,
-        private ServerRepository $serverRepository,
     ) {
         parent::__construct();
     }
@@ -43,16 +42,19 @@ class NetworkAllocationController extends ClientApiController
     }
 
     /**
-     * Set the primary allocation for a server.
-     *
-     * @throws \Pterodactyl\Exceptions\Model\DataValidationException
-     * @throws \Pterodactyl\Exceptions\Repository\RecordNotFoundException
+     * Set the notes for a server allocation.
      */
     public function update(UpdateAllocationRequest $request, Server $server, Allocation $allocation): array
     {
-        $original = $allocation->notes;
+        [$allocation, $original] = $this->connection->transaction(function () use ($request, $server, $allocation) {
+            $server = $this->lockServer($server);
+            $allocation = $this->lockAllocation($server, $allocation);
+            $original = $allocation->notes;
 
-        $allocation->forceFill(['notes' => $request->input('notes')])->save();
+            $allocation->forceFill(['notes' => $request->input('notes')])->save();
+
+            return [$allocation, $original];
+        });
 
         if ($original !== $allocation->notes) {
             Activity::event('server:allocation.notes')
@@ -70,11 +72,17 @@ class NetworkAllocationController extends ClientApiController
      * Set the primary allocation for a server.
      *
      * @throws \Pterodactyl\Exceptions\Model\DataValidationException
-     * @throws \Pterodactyl\Exceptions\Repository\RecordNotFoundException
      */
     public function setPrimary(SetPrimaryAllocationRequest $request, Server $server, Allocation $allocation): array
     {
-        $this->serverRepository->update($server->id, ['allocation_id' => $allocation->id]);
+        $allocation = $this->connection->transaction(function () use ($server, $allocation) {
+            $server = $this->lockServer($server);
+            $allocation = $this->lockAllocation($server, $allocation);
+
+            $server->forceFill(['allocation_id' => $allocation->id])->saveOrFail();
+
+            return $allocation;
+        });
 
         Activity::event('server:allocation.primary')
             ->subject($allocation)
@@ -87,15 +95,15 @@ class NetworkAllocationController extends ClientApiController
     }
 
     /**
-     * Set the notes for the allocation for a server.
-     *s.
+     * Assign an additional allocation to a server.
      *
      * @throws DisplayException
      */
     public function store(NewAllocationRequest $request, Server $server): array
     {
         $allocation = Activity::event('server:allocation.create')->transaction(function ($log) use ($server) {
-            if ($server->allocations()->lockForUpdate()->count() >= $server->allocation_limit) {
+            $server = $this->lockServer($server);
+            if ($server->allocations()->count() >= $server->allocation_limit) {
                 throw new DisplayException('Cannot assign additional allocations to this server: limit has been reached.');
             }
 
@@ -103,7 +111,7 @@ class NetworkAllocationController extends ClientApiController
 
             $log->subject($allocation)->property('allocation', $allocation->toString());
 
-            return $allocation;
+            return $allocation->setRelation('server', $server);
         });
 
         return $this->fractal->item($allocation)
@@ -118,20 +126,25 @@ class NetworkAllocationController extends ClientApiController
      */
     public function delete(DeleteAllocationRequest $request, Server $server, Allocation $allocation): JsonResponse
     {
-        // Don't allow the deletion of allocations if the server does not have an
-        // allocation limit set.
-        if (empty($server->allocation_limit)) {
-            throw new DisplayException('You cannot delete allocations for this server: no allocation limit is set.');
-        }
+        $allocation = $this->connection->transaction(function () use ($server, $allocation) {
+            $server = $this->lockServer($server);
+            $allocation = $this->lockAllocation($server, $allocation);
 
-        if ($allocation->id === $server->allocation_id) {
-            throw new DisplayException('You cannot delete the primary allocation for this server.');
-        }
+            if (empty($server->allocation_limit)) {
+                throw new DisplayException('You cannot delete allocations for this server: no allocation limit is set.');
+            }
 
-        Allocation::query()->where('id', $allocation->id)->update([
-            'notes' => null,
-            'server_id' => null,
-        ]);
+            if ($allocation->id === $server->allocation_id) {
+                throw new DisplayException('You cannot delete the primary allocation for this server.');
+            }
+
+            $server->allocations()->whereKey($allocation->id)->update([
+                'notes' => null,
+                'server_id' => null,
+            ]);
+
+            return $allocation;
+        });
 
         Activity::event('server:allocation.delete')
             ->subject($allocation)
@@ -139,5 +152,25 @@ class NetworkAllocationController extends ClientApiController
             ->log();
 
         return new JsonResponse([], JsonResponse::HTTP_NO_CONTENT);
+    }
+
+    private function lockServer(Server $server): Server
+    {
+        // Lock the server before its allocations so assignment, release and primary selection serialize.
+        $server = Server::query()->lockForUpdate()->findOrFail($server->id);
+        $server->validateCurrentState();
+
+        return $server;
+    }
+
+    private function lockAllocation(Server $server, Allocation $allocation): Allocation
+    {
+        $allocation = $server->allocations()->lockForUpdate()->find($allocation->id);
+        if (is_null($allocation)) {
+            throw new NotFoundHttpException('The requested resource was not found for this server.');
+        }
+
+        // Use the same server snapshot when transforming the response.
+        return $allocation->setRelation('server', $server);
     }
 }
