@@ -5,6 +5,7 @@ namespace Pterodactyl\Transformers\Api\Client;
 use Illuminate\Support\Str;
 use Pterodactyl\Models\User;
 use Pterodactyl\Models\ActivityLog;
+use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class ActivityLogTransformer extends BaseClientTransformer
@@ -18,6 +19,12 @@ class ActivityLogTransformer extends BaseClientTransformer
 
     public function transform(ActivityLog $model): array
     {
+        $properties = $model->properties ?? collect();
+        if ($model->event === 'server:startup.edit') {
+            // Older entries can contain startup values that must not be exposed in activity responses.
+            $properties = $properties->except(['old', 'new']);
+        }
+
         return [
             // This is not for security, it is only to provide a unique identifier to
             // the front-end for each entry to improve rendering performance since there
@@ -28,8 +35,8 @@ class ActivityLogTransformer extends BaseClientTransformer
             'is_api' => !is_null($model->api_key_id),
             'ip' => $this->canViewIP($model->actor) ? $model->ip : null,
             'description' => $model->description,
-            'properties' => $this->properties($model),
-            'has_additional_metadata' => $this->hasAdditionalMetadata($model),
+            'properties' => $this->properties($model, $properties),
+            'has_additional_metadata' => $this->hasAdditionalMetadata($model->event, $properties),
             'timestamp' => $model->timestamp->toAtomString(),
         ];
     }
@@ -47,13 +54,9 @@ class ActivityLogTransformer extends BaseClientTransformer
      * Transforms any array values in the properties into a countable field for easier
      * use within the translation outputs.
      */
-    protected function properties(ActivityLog $model): object
+    protected function properties(ActivityLog $model, Collection $properties): object
     {
-        if (!$model->properties || $model->properties->isEmpty()) {
-            return (object) [];
-        }
-
-        $properties = $model->properties
+        $properties = $properties
             ->mapWithKeys(function ($value, $key) use ($model) {
                 if ($key === 'ip' && !optional($model->actor)->is($this->request->user())) {
                     return [$key => '[hidden]'];
@@ -88,17 +91,17 @@ class ActivityLogTransformer extends BaseClientTransformer
      * button that is pointless if there is nothing the user can't already see from
      * the event description.
      */
-    protected function hasAdditionalMetadata(ActivityLog $model): bool
+    protected function hasAdditionalMetadata(string $event, Collection $properties): bool
     {
-        if (is_null($model->properties) || $model->properties->isEmpty()) {
+        if ($properties->isEmpty()) {
             return false;
         }
 
-        $str = trans('activity.' . str_replace(':', '.', $model->event));
+        $str = trans('activity.' . str_replace(':', '.', $event));
         preg_match_all('/:(?<key>[\w.-]+\w)(?:[^\w:]?|$)/', $str, $matches);
 
         $exclude = array_merge($matches['key'], ['ip', 'useragent', 'using_sftp']);
-        foreach ($model->properties->keys() as $key) {
+        foreach ($properties->keys() as $key) {
             if (!in_array($key, $exclude, true)) {
                 return true;
             }

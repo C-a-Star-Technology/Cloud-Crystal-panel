@@ -120,7 +120,7 @@ return [
             'description' => 'تم تغيير وصف الخادم من :old إلى :new',
         ],
         'startup' => [
-            'edit' => 'تم تغيير متغير :variable من ":old" إلى ":new"',
+            'edit' => 'تم تغيير متغير :variable',
             'image' => 'تم تحديث صورة Docker للخادم من :old إلى :new',
         ],
         'subuser' => [
