@@ -3,6 +3,9 @@
 namespace Pterodactyl\Models\Filters;
 
 use Illuminate\Support\Str;
+use Pterodactyl\Models\User;
+use Pterodactyl\Models\Server;
+use Pterodactyl\Models\Permission;
 use Spatie\QueryBuilder\Filters\Filter;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -13,6 +16,10 @@ class MultiFieldServerFilter implements Filter
      * to look at the allocations.
      */
     private const IPV4_REGEX = '/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}(\:\d{1,5})?$/';
+
+    public function __construct(private User $user)
+    {
+    }
 
     /**
      * A multi-column filter for the servers table that allows you to pass in a single value and
@@ -54,6 +61,10 @@ class MultiFieldServerFilter implements Filter
                 })
                 ->groupBy('servers.id');
 
+            if (!$this->user->root_admin) {
+                $this->restrictAllocationVisibility($query);
+            }
+
             return;
         }
 
@@ -65,5 +76,22 @@ class MultiFieldServerFilter implements Filter
                     ->orWhere('servers.external_id', $value)
                     ->orWhereRaw('LOWER(servers.name) LIKE ?', ["%$value%"]);
             });
+    }
+
+    private function restrictAllocationVisibility(Builder $query): void
+    {
+        // Use the same per-server policy as the client transformer for additional allocations.
+        $readableServerIds = $this->user->accessibleServers()
+            ->where('servers.owner_id', '!=', $this->user->id)
+            ->with('subusers')
+            ->get()
+            ->filter(fn (Server $server) => $this->user->can(Permission::ACTION_ALLOCATION_READ, $server))
+            ->modelKeys();
+
+        $query->where(function (Builder $builder) use ($readableServerIds) {
+            $builder->whereColumn('allocations.id', 'servers.allocation_id')
+                ->orWhere('servers.owner_id', $this->user->id)
+                ->orWhereIntegerInRaw('servers.id', $readableServerIds);
+        });
     }
 }
