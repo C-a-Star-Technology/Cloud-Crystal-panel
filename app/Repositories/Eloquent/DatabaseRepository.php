@@ -6,6 +6,7 @@ use Pterodactyl\Models\Database;
 use Illuminate\Support\Collection;
 use Illuminate\Foundation\Application;
 use Illuminate\Database\DatabaseManager;
+use Pterodactyl\Exceptions\DisplayException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Pterodactyl\Contracts\Repository\DatabaseRepositoryInterface;
 
@@ -96,10 +97,35 @@ class DatabaseRepository extends EloquentRepository implements DatabaseRepositor
     {
         return $this->run(sprintf(
             'GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, REFERENCES, INDEX, LOCK TABLES, CREATE ROUTINE, ALTER ROUTINE, EXECUTE, CREATE TEMPORARY TABLES, CREATE VIEW, SHOW VIEW, EVENT, TRIGGER ON `%s`.* TO `%s`@`%s`',
-            $database,
+            $this->databaseGrantName($database),
             $username,
             $remote
         ));
+    }
+
+    public function validateDatabaseGrant(string $database): void
+    {
+        $this->databaseGrantName($database);
+    }
+
+    private function databaseGrantName(string $database): string
+    {
+        // Read the mode from the same writer that will execute the GRANT. Older MySQL and
+        // MariaDB return no row for this variable and use wildcard matching.
+        $mode = $this->database->connection($this->getConnection())
+            ->selectOne("SHOW GLOBAL VARIABLES WHERE Variable_name = 'partial_revokes'", [], false);
+
+        if (($mode->Value ?? null) === 'ON') {
+            return $database;
+        }
+
+        // Backticks alone do not make database-level GRANT patterns literal.
+        $escaped = strtr($database, ['_' => '\\_', '%' => '\\%']);
+        if (mb_strlen($escaped, 'UTF-8') > 64) {
+            throw new DisplayException('This database name is too long to grant access safely on this database host.');
+        }
+
+        return $escaped;
     }
 
     /**

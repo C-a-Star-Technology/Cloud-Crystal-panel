@@ -99,9 +99,10 @@ class DatabaseManagementService
 
         try {
             return $this->connection->transaction(function () use ($data, &$database) {
-                $database = $this->createModel($data);
-
                 $this->dynamic->set('dynamic', $data['database_host_id']);
+                $this->repository->validateDatabaseGrant($data['database']);
+
+                $database = $this->createModel($data);
 
                 $this->repository->createDatabase($database->database);
                 $this->repository->createUser(

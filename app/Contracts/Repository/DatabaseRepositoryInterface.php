@@ -45,6 +45,11 @@ interface DatabaseRepositoryInterface extends RepositoryInterface
     public function assignUserToDatabase(string $database, string $username, string $remote): bool;
 
     /**
+     * Check that this host can represent an exact grant before changing database accounts.
+     */
+    public function validateDatabaseGrant(string $database): void;
+
+    /**
      * Flush the privileges for a given connection.
      */
     public function flush(): bool;
