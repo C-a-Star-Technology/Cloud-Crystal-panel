@@ -4,6 +4,7 @@ namespace Pterodactyl\Http\Controllers\Api\Client\Servers;
 
 use Pterodactyl\Models\Server;
 use Pterodactyl\Facades\Activity;
+use Pterodactyl\Models\Permission;
 use Pterodactyl\Services\Servers\StartupCommandService;
 use Pterodactyl\Repositories\Eloquent\ServerVariableRepository;
 use Pterodactyl\Transformers\Api\Client\EggVariableTransformer;
@@ -75,7 +76,7 @@ class StartupController extends ClientApiController
         $variable = $variable->refresh();
         $variable->server_value = $request->input('value');
 
-        $startup = $this->startupCommandService->handle($server);
+        $startup = $this->startupCommandService->handle($server, !$request->user()->can(Permission::ACTION_STARTUP_READ, $server));
 
         if ($original !== $request->input('value')) {
             Activity::event('server:startup.edit')
