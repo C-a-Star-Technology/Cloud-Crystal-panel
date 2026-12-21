@@ -79,6 +79,7 @@ class ServerTransferController extends Controller
 
         /** @var \Pterodactyl\Models\Server $server */
         $server = $this->connection->transaction(function () use ($server, $transfer) {
+            $transfer = $this->lockPendingTransfer($transfer);
             $allocations = array_merge([$transfer->old_allocation], $transfer->old_additional_allocations);
 
             // Remove the old allocations for the server and re-assign the server to the new
@@ -89,10 +90,9 @@ class ServerTransferController extends Controller
                 'node_id' => $transfer->new_node,
             ]);
 
-            $server = $server->fresh();
-            $server->transfer->update(['successful' => true]);
+            $transfer->forceFill(['successful' => true])->saveOrFail();
 
-            return $server;
+            return $server->fresh();
         });
 
         // Delete the server from the old node making sure to point it to the old node so
@@ -103,7 +103,7 @@ class ServerTransferController extends Controller
                 ->setNode($transfer->oldNode)
                 ->delete();
         } catch (DaemonConnectionException $exception) {
-            Log::warning($exception, ['transfer_id' => $server->transfer->id]);
+            Log::warning($exception, ['transfer_id' => $transfer->id]);
         }
 
         return new JsonResponse([], Response::HTTP_NO_CONTENT);
@@ -117,7 +117,8 @@ class ServerTransferController extends Controller
      */
     protected function processFailedTransfer(ServerTransfer $transfer): JsonResponse
     {
-        $this->connection->transaction(function () use (&$transfer) {
+        $this->connection->transaction(function () use ($transfer) {
+            $transfer = $this->lockPendingTransfer($transfer);
             $transfer->forceFill(['successful' => false])->saveOrFail();
 
             $allocations = array_merge([$transfer->new_allocation], $transfer->new_additional_allocations);
@@ -125,5 +126,16 @@ class ServerTransferController extends Controller
         });
 
         return new JsonResponse([], Response::HTTP_NO_CONTENT);
+    }
+
+    private function lockPendingTransfer(ServerTransfer $transfer): ServerTransfer
+    {
+        // Lock the exact transfer authorized by the callback, even if a later transfer exists.
+        $pending = $transfer->newQuery()->whereKey($transfer->getKey())->whereNull('successful')->lockForUpdate()->first();
+        if (is_null($pending)) {
+            throw new ConflictHttpException('Server is not being transferred.');
+        }
+
+        return $pending;
     }
 }
