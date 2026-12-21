@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Pterodactyl\Models\Node;
 use Pterodactyl\Models\ApiKey;
 use Illuminate\Http\JsonResponse;
+use Pterodactyl\Services\Acl\Api\AdminAcl;
 use Pterodactyl\Http\Controllers\Controller;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Pterodactyl\Services\Api\KeyCreationService;
@@ -29,21 +30,11 @@ class NodeAutoDeployController extends Controller
      */
     public function __invoke(Request $request, Node $node): JsonResponse
     {
-        $key = ApiKey::query()
-            ->where('user_id', $request->user()->id)
-            ->where('key_type', ApiKey::TYPE_APPLICATION)
-            ->where('r_nodes', 1)
-            ->first();
-
-        // We couldn't find a key that exists for this user with only permission for
-        // reading nodes. Go ahead and create it now.
-        if (!$key) {
-            $key = $this->keyCreationService->setKeyType(ApiKey::TYPE_APPLICATION)->handle([
-                'user_id' => $request->user()->id,
-                'memo' => 'Automatically generated node deployment key.',
-                'allowed_ips' => [],
-            ], ['r_nodes' => 1]);
-        }
+        $key = $this->keyCreationService->setKeyType(ApiKey::TYPE_APPLICATION)->handle([
+            'user_id' => $request->user()->id,
+            'memo' => 'Automatically generated node deployment key.',
+            'allowed_ips' => [],
+        ], [AdminAcl::COLUMN_IDENTIFIER . AdminAcl::RESOURCE_NODES => AdminAcl::READ]);
 
         return new JsonResponse([
             'node' => $node->id,
