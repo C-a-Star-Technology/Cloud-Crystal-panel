@@ -11,7 +11,9 @@ use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Exceptions\Http\HttpForbiddenException;
 use Pterodactyl\Repositories\Eloquent\ServerRepository;
 use Pterodactyl\Events\Server\Installed as ServerInstalled;
+use Pterodactyl\Exceptions\Model\DataValidationException;
 use Illuminate\Contracts\Events\Dispatcher as EventDispatcher;
+use Pterodactyl\Exceptions\Repository\RecordNotFoundException;
 use Pterodactyl\Http\Requests\Api\Remote\InstallationDataRequest;
 
 class ServerInstallController extends Controller
@@ -68,16 +70,32 @@ class ServerInstallController extends Controller
             }
         }
 
-        // Keep the server suspended if it's already suspended
-        if ($server->status === Server::STATUS_SUSPENDED) {
-            $status = Server::STATUS_SUSPENDED;
-        }
+        $isInitialInstall = $server->getConnection()->transaction(function () use ($server, $status): bool {
+            // Read and save the current status under the same row lock.
+            $current = $server->newQuery()->whereKey($server->getKey())->lockForUpdate()->first();
+            if (!$current) {
+                throw new RecordNotFoundException();
+            }
 
-        $this->repository->update($server->id, ['status' => $status, 'installed_at' => CarbonImmutable::now()], true, true);
+            if ($current->node_id !== $server->node_id) {
+                throw new HttpForbiddenException('Requesting node does not have permission to access this server.');
+            }
+
+            $isInitialInstall = is_null($current->installed_at);
+            $current->forceFill([
+                'status' => $current->isSuspended() ? Server::STATUS_SUSPENDED : $status,
+                'installed_at' => CarbonImmutable::now(),
+            ]);
+
+            if (!$current->save()) {
+                throw new DataValidationException($current->getValidator(), $current);
+            }
+
+            return $isInitialInstall;
+        });
 
         // If the server successfully installed, fire installed event.
         // This logic allows individually disabling install and reinstall notifications separately.
-        $isInitialInstall = is_null($server->installed_at);
         if ($isInitialInstall && config()->get('pterodactyl.email.send_install_notification', true)) {
             $this->eventDispatcher->dispatch(new ServerInstalled($server));
         } elseif (!$isInitialInstall && config()->get('pterodactyl.email.send_reinstall_notification', true)) {
