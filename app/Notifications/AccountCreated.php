@@ -39,7 +39,7 @@ class AccountCreated extends Notification implements ShouldQueue
             ->line('Email: ' . $this->user->email);
 
         if (!is_null($this->token)) {
-            return $message->action('Setup Your Account', url('/auth/password/reset/' . $this->token . '?email=' . urlencode($this->user->email)));
+            return $message->action('Setup Your Account', rtrim(config('app.url'), '/') . '/auth/password/reset/' . $this->token . '?email=' . urlencode($this->user->email));
         }
 
         return $message;
