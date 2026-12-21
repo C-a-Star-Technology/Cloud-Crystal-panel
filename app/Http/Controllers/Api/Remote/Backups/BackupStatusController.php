@@ -5,6 +5,7 @@ namespace Pterodactyl\Http\Controllers\Api\Remote\Backups;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Pterodactyl\Models\Backup;
+use Pterodactyl\Models\Server;
 use Illuminate\Http\JsonResponse;
 use Pterodactyl\Facades\Activity;
 use Pterodactyl\Exceptions\DisplayException;
@@ -12,6 +13,7 @@ use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Extensions\Backups\BackupManager;
 use Pterodactyl\Extensions\Filesystem\S3Filesystem;
 use Pterodactyl\Exceptions\Http\HttpForbiddenException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Pterodactyl\Http\Requests\Api\Remote\ReportBackupCompleteRequest;
 
@@ -81,9 +83,7 @@ class BackupStatusController extends Controller
     }
 
     /**
-     * Handles toggling the restoration status of a server. The server status field should be
-     * set back to null, even if the restoration failed. This is not an unsolvable state for
-     * the server, and the user can keep trying to restore, or just use the reinstall button.
+     * Clears the matching active restoration, even if the restoration failed.
      *
      * The only thing the successful field does is update the entry value for the audit logs
      * table tracking for this restoration.
@@ -96,14 +96,23 @@ class BackupStatusController extends Controller
         $model = Backup::query()->where('uuid', $backup)->firstOrFail();
 
         $node = $request->attributes->get('node');
-        if (! $model->server->node->is($node)) {
+        $server = $model->server;
+        if ($server->node_id !== $node->id) {
             throw new HttpForbiddenException('Requesting node does not have permission to access this server.');
         }
 
-        $model->server->update(['status' => null]);
+        $updated = Server::query()->whereKey($server->getKey())
+            ->where('node_id', $node->id)
+            ->where('status', Server::STATUS_RESTORING_BACKUP)
+            ->where('restoring_backup_uuid', $model->uuid)
+            ->update(['status' => null, 'restoring_backup_uuid' => null]);
+
+        if ($updated !== 1) {
+            throw new ConflictHttpException('This backup does not match an active restoration for this server.');
+        }
 
         Activity::event($request->boolean('successful') ? 'server:backup.restore-complete' : 'server.backup.restore-failed')
-            ->subject($model, $model->server)
+            ->subject($model, $server)
             ->property('name', $model->name)
             ->log();
 
