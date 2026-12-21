@@ -36,7 +36,7 @@
 
         @include('layouts.scripts')
         <style>
-            /* المتغيرات العامة للوحة */
+            /* الوان عامة التي تستدعى */
             :root {
                 --blue: #0044ff !important;
                 --gray-50: #f0f0f0 !important;
@@ -52,7 +52,7 @@
                 --gray-950: #000000 !important;
             }
             
-            /* 1. تطبيق التدرج اللوني على الخلفية الكاملة للموقع */
+            /* 1. جعل لون هيكل موقع متنكر على هيئة اصل */
             body, html, #app, .bg-neutral-950, .bg-neutral-900 {
                 background: linear-gradient(145deg, #111111, #0a0a0a) !important;
                 background-blend-mode: soft-light !important; 
@@ -60,47 +60,23 @@
                 color: #d4d4d4 !important;
             }
             
-            /* 2. تطبيق اللون المخصص للصناديق، القوائم، والبطاقات (Cards) */
+            /* (Cards) = مخطط تسيق (البطاقات) */
             .bg-neutral-900, .bg-neutral-800, [class*="ContentBox"], [class*="Card"], .ContentBox___styled-sc {
                 background-color: rgb(26, 26, 26) !important;
-                background-image: none !important; /* إلغاء أي تدرج فرعي قديم */
-                border-color: rgba(255, 255, 255, 0.05) !important; /* خط حدود خفيف وناعم */
+                background-image: none !important; /* جعل صورة خلفية ملغى */
+                border-color: rgba(255, 255, 255, 0.05) !important; /* لون حدود ابيض  */
             }
 
-            /* تحسين مظهر الجداول والقوائم لتتناسب مع الخلفية الجديدة */
+            /* ! تنسيق قاعدة اولى لاي تعديل كبير  */
             table, thead, tbody tr {
                 background-color: transparent !important;
             }
             tr:hover {
                 background-color: rgba(255, 255, 255, 0.02) !important; /* تأثير خفيف عند مرور الماوس */
             }
-/* ===== تثبيت دائرة تحميل C.a. Star الذكية رغماً عن الملف المؤقت ===== */
-/* ===== قهر السكريبت وتثبيت حلقة تحميل C.a. Star الذكية ===== */
-
-/* ===== تثبيت دائرة تحميل C.a. Star الذكية رغماً عن الملف المؤقت ===== */
-/* ===== قهر السكريبت وتثبيت حلقة تحميل C.a. Star الذكية ===== */
 
 
-/* تطبيق الخصائص المخصصة والأنميشن على الـ SVG والدائرة التي يحقنها السكريبت */
-
-/* ===== تثبيت مظهر الـ SVG المحقون داخل حاوية اللوحة ===== */
-
-/* 1. تنظيف الحاوية الافتراضية لمنع أي تداخل */
-
-
-/* 2. تشغيل أنميشن الدوران الخاص بك على الـ SVG المستدعى */
-/* ===== استهداف شجرة زر الـ Login وسحق الحركة القديمة للـ React ===== */
-
-/* 1. ضبط الحاوية الضيقة للزر لكي تسمح بظهور الدائرة */
-/* ===== قهر الـ React وتثبيت أنميشن C.a. Star الملس والمزدوج داخل الزر ===== */
-
-/* 1. ضبط أبعاد الحاوية الافتراضية داخل الزر */
-/* ===== تفعيل السيركل الأبيض وأنيميشن التمدد الملس لثيم C.a. Star ===== */
-
-/* 1. إظهار الحاوية الافتراضية داخل شجرة الزر بالأبعاد الصحيحة وبدون إخفاء */
-/* ===== استدعاء كود C.a. Star Dynamickal الصافي والصحيح غصباً عن الـ React ===== */
-
-/* ===== سحق الزوايا المربعة وتفعيل دائرة C.a. Star الديناميكية الملساء ===== */
+/* ===== بلوك لل مربعات لتكون مستديرة ===== */
 
 .Spinner__SpinnerComponent-sc-p63ahb-0.kdjXrf {
     width: 20px !important;
@@ -110,23 +86,23 @@
     align-items: center !important;
     justify-content: center !important;
     
-    /* إجبار الحاوية المربعة على أن تصبح دائرة ناعمة رغماً عن الـ React */
+    /* React جعل فرض على كل موقع لان هذا فوق   */
     border-radius: 50% !important; 
     border-style: solid !important;
-    border-width: 6.5 !important; /* النحافة الثابتة التي حددتها */
+    border-width: 6.5 !important; /* عرض حدود */
     border-width: 4px !important; 
     
-    /* حقن التلوين المعتمد على كودك */
+    /* اجبار كل موقع على استمال هاذه */
     fill: none !important;
     stroke: #fff !important; /* أبيض نقي */
     stroke-linecap: round !important;
     
-    /* تفعيل الأنميشن المزدوج الملس الخاص بك على الدائرة مباشرة */
+    /* بديل انميشن دوران عن اصل */
     animation: spin-danmickal 0.8s linear infinite, morph-danmickal 1.65s ease-in-out infinite !important;
      animation: morph-danmickal 1.65s ease-in-out infinite;
 }
 
-/* مفاتيح الحركة الصافية لثيم C.a. Star */
+/* نسب اطارات من 1 الى 100 او 100 وحدها */
 @keyframes spin-danmickal { 
     100% { transform: rotate(360deg); } 
 }
@@ -136,13 +112,13 @@
     50% { stroke-dasharray: 90, 185; stroke-dashoffset: -99; }
     100% { stroke-dasharray: 90, 185; stroke-dashoffset: -124; }
 }
-/* ===== تعديل خلفية الحاوية لثيم C.a. Star المخصص ===== */
+/* ===== جعل هذا هو وحيد في موضع ب !important "مهم" ===== */
 .brHKuZ {
   
-  background-color: rgb(48, 48, 48) !important; /* سحق الـ hsl القديم */
+  background-color: rgb(48, 48, 48) !important; /*  hsl فرض هذا لون متنكر على هيئة  */
   background-image: none !important;
   
-  /* تحسين الظلال لكي تتناسق مع الخلفية الداكنة الجديدة */
+  /* تعديل ضلال لتناسب تصميم */
   --tw-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2) !important;
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important;
 }
@@ -163,7 +139,7 @@
 }
 .bg-gray-700 {
   --tw-bg-opacity: 1;
-  background-color: #212121 !important;
+  background-color: #212121 !important; /* تبديله بلون اغمق  * /
 }
 .py-4 {
 
@@ -184,8 +160,8 @@ background: rgba(255,255,255,0.05) !important;
 }
 .blFFRf {
 
-  background-color: rgb(10, 10, 10) !important;
-  box-shadow: var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow) !important;
+  background-color: rgb(10, 10, 10) !important; 
+  box-shadow: var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow) !important; /* صندوق ضل يكون اسود */
     border-radius: 28px !important;
     
   border-top-left-radius: 2px !important;
@@ -205,14 +181,14 @@ background: rgba(255,255,255,0.05) !important;
   --tw-text-opacity: 1;
   color: rgba(255,255,255,var(--tw-text-opacity));
   --tw-bg-opacity: 1;
- background-color: #800000;
+ background-color: #800000; /* ! لون معتمد ل شعار كلاود كرستل "الأحمر الدموي مثل نجمة علم جزائر الشريف */ 
   --tw-border-opacity: 1;
   border-color: rgba(153,27,27,var(--tw-border-opacity));
 }
-/* 🚀 سحق لون الخط الأزرق (الفيسبوكي) وتحويله بالكامل لثيمك */
+/*  فرض لون معدل بدلا من الخط الأزرق (الفيسبوكي) أصلي  */
 
 
-/* 3. استهداف أي عنصر داخلي محقون قد يولده الـ React لرسم الخط */
+/* 3. استهداف أي عنصر جافاسكربت React لرسم الخط */
 div[class*="ProgressBar___StyledDiv"] > div,
 .ProgressBar___StyledDiv-sc-14ayc3f-1 > div {
     background-color: #800000 !important;
@@ -239,12 +215,13 @@ div[class*="ProgressBar___StyledDiv"] > div,
   background: linear-gradient(135deg, rgb(51, 51, 51), rgb(17, 17, 17)); !important;
   box-shadow: rgb(51, 51, 51) 1px 1px 0px, rgb(34, 34, 34) 2px 2px 0px, rgb(26, 26, 26) 3px 3px 0px; !important;
 }
-/*  استهداف الكلاس الكامل المكتوب في الـ Inspect عندك لسحق الخط الأزرق السفلي */
+            /* ماذا يفعل هذا كود طويل عريض
+/*    اهمها الخط الأزرق السفلي تغير للون مطلوب */
 /* استهداف كلاس الهوفر والـ Active المنفصلين فقط */
 /* الطريقة الأضمن للمستقبل باستهداف الحاوية الثابتة */
-/*  التطبيق الصحيح 100% بعد ضبط حالة الأحرف */
-/*  الكود الصحيح والنهائي بعد تنظيف الحروف بعين الصقر */
-/*  تغيير لون الخلفية بالكامل (Background Color) عند الهوفر بعيون الصقر */
+/*  عدل حروف في امكان صحيحة لان موقع اصبح عربي */
+/*  كود stable في وقت حالي  */
+/* css ماذا يفعل هذا: يفرض اهمية فوق  اصلي بهذا معدل حل مؤقت حتى نجد اماكن ملفات صحيح  */
 .biRpJR > a:active, 
 .biRpJR > button:active, 
 .biRpJR > .navigation-link:active, 
@@ -267,18 +244,18 @@ div[class*="ProgressBar___StyledDiv"] > div,
 
 <script>
             const clearFooter = setInterval(() => {
-                // اصطياد الرابط الذي يوجه لموقعهم القديم
+                // بحث في ذاكرة عن رابط موقع 
                 const targetLink = document.querySelector('a[href*="pterodactyl.io"]');
                 
                 if (targetLink) {
-                    // استبدال النص بالهوية الخاصة بكم
-                    targetLink.innerHTML = "Cloud Crystal&reg;";
-                    targetLink.setAttribute('href', '#'); // تحويل الرابط ليصبح داخلياً
+                    // لو وجدت موقع مستهدف
+                    targetLink.innerHTML = "Cloud Crystal&reg;"; // اضف هذا اول
+                    targetLink.setAttribute('href', '#'); // ثم بعده هذا
                     
-                    // إيقاف السكريبت فوراً بعد نجاح العملية لتوفير المعالجة
+                    // عند اكتمال مهمة اني دورة كود
                     clearInterval(clearFooter);
                 }
-            }, 100); // يفحص كل 100 ملي ثانية حتى يظهر العنصر ويعدله
+            }, 100); // اعد تشغيل حلفة كل 100 ميلي ثانية
         </script>
 
 
