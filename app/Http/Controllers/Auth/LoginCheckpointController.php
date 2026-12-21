@@ -95,8 +95,7 @@ class LoginCheckpointController extends AbstractLoginController
     }
 
     /**
-     * Determines if a given recovery token is valid for the user account. If we find a matching token
-     * it will be deleted from the database.
+     * Accepts a matching recovery token only if this request consumes it.
      *
      * @throws \Exception
      */
@@ -104,9 +103,7 @@ class LoginCheckpointController extends AbstractLoginController
     {
         foreach ($user->recoveryTokens as $token) {
             if (password_verify($value, $token->token)) {
-                $token->delete();
-
-                return true;
+                return $user->recoveryTokens()->whereKey($token->getKey())->delete() === 1;
             }
         }
 
