@@ -11,6 +11,7 @@ use Pterodactyl\Contracts\Models\Identifiable;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Pterodactyl\Models\Traits\HasRealtimeIdentifier;
 use Illuminate\Database\Eloquent\Model as IlluminateModel;
 
@@ -126,6 +127,45 @@ class ActivityLog extends Model implements Identifiable
     public function scopeForActor(Builder $builder, IlluminateModel $actor): Builder
     {
         return $builder->whereMorphedTo('actor', $actor);
+    }
+
+    /**
+     * Hide activity by administrators who are neither owners nor subusers of the server.
+     * Account history checks all server subjects because it has no single server context.
+     */
+    public function scopeWithAdminVisibility(Builder $builder, ?Server $server = null): Builder
+    {
+        if (!config('activity.hide_admin_activity')) {
+            return $builder;
+        }
+
+        return $builder->whereNotExists(function (QueryBuilder $admin) use ($server) {
+            $admin->selectRaw('1')->from('users')
+                ->whereColumn('users.id', 'activity_logs.actor_id')
+                ->where('activity_logs.actor_type', (new User())->getMorphClass())
+                ->where('users.root_admin', '<>', 0)
+                ->whereExists(function (QueryBuilder $subjects) use ($server) {
+                    $subjects->selectRaw('1')->from('activity_log_subjects as server_subjects')
+                        ->whereColumn('server_subjects.activity_log_id', 'activity_logs.id')
+                        ->where('server_subjects.subject_type', (new Server())->getMorphClass())
+                        ->whereNotExists(function (QueryBuilder $membership) {
+                            $membership->selectRaw('1')->from('servers')
+                                ->whereColumn('servers.id', 'server_subjects.subject_id')
+                                ->where(function (QueryBuilder $member) {
+                                    $member->whereColumn('servers.owner_id', 'users.id')
+                                        ->orWhereExists(function (QueryBuilder $subuser) {
+                                            $subuser->selectRaw('1')->from('subusers')
+                                                ->whereColumn('subusers.server_id', 'servers.id')
+                                                ->whereColumn('subusers.user_id', 'users.id');
+                                        });
+                                });
+                        });
+
+                    if ($server !== null) {
+                        $subjects->where('server_subjects.subject_id', $server->getKey());
+                    }
+                });
+        });
     }
 
     /**
