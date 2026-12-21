@@ -27,8 +27,7 @@ class StoreSSHKeyRequest extends ClientApiRequest
     }
 
     /**
-     * Check to see if this SSH key has already been added to the user's account
-     * and if so return an error.
+     * Validate the format and type of the submitted public key.
      */
     public function withValidator(Validator $validator): void
     {
@@ -47,11 +46,6 @@ class StoreSSHKeyRequest extends ClientApiRequest
 
             if ($this->key instanceof RSA && $this->key->getLength() < 2048) {
                 $this->validator->errors()->add('public_key', 'RSA keys must be at least 2048 bytes in length.');
-            }
-
-            $fingerprint = $this->key->getFingerprint('sha256');
-            if ($this->user()->sshKeys()->where('fingerprint', $fingerprint)->exists()) {
-                $this->validator->errors()->add('public_key', 'The public key provided already exists on your account.');
             }
         });
     }
