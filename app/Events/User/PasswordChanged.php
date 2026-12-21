@@ -9,7 +9,7 @@ final class PasswordChanged
 {
     use Dispatchable;
 
-    public function __construct(public readonly User $user)
+    public function __construct(public readonly User $user, public readonly bool $wasRootAdmin = false)
     {
     }
 }
