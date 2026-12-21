@@ -30,15 +30,12 @@ class TwoFactorController extends ClientApiController
      * it on their account. If two-factor is already enabled this endpoint
      * will return a 400 error.
      *
+     * @throws \Throwable
      * @throws \Pterodactyl\Exceptions\Model\DataValidationException
      * @throws \Pterodactyl\Exceptions\Repository\RecordNotFoundException
      */
     public function index(Request $request): JsonResponse
     {
-        if ($request->user()->use_totp) {
-            throw new BadRequestHttpException('Two-factor authentication is already enabled on this account.');
-        }
-
         return new JsonResponse([
             'data' => $this->setupService->handle($request->user()),
         ]);
