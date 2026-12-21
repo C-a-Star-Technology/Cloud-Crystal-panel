@@ -9,6 +9,7 @@ use Illuminate\Database\ConnectionInterface;
 use Pterodactyl\Services\Users\UserCreationService;
 use Pterodactyl\Repositories\Eloquent\SubuserRepository;
 use Pterodactyl\Contracts\Repository\UserRepositoryInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Pterodactyl\Exceptions\Repository\RecordNotFoundException;
 use Pterodactyl\Exceptions\Service\Subuser\UserIsServerOwnerException;
 use Pterodactyl\Exceptions\Service\Subuser\ServerSubuserExistsException;
@@ -64,11 +65,20 @@ class SubuserCreationService
                 ]);
             }
 
-            return $this->subuserRepository->create([
-                'user_id' => $user->id,
-                'server_id' => $server->id,
-                'permissions' => array_unique($permissions),
-            ]);
+            try {
+                return $this->subuserRepository->create([
+                    'user_id' => $user->id,
+                    'server_id' => $server->id,
+                    'permissions' => array_unique($permissions),
+                ]);
+            } catch (UniqueConstraintViolationException $exception) {
+                // MySQL can qualify the key name with its table; MariaDB reports the key alone.
+                if (preg_match("/['`](?:[^'`]+\.)?subusers_user_id_server_id_unique['`]$/D", $exception->errorInfo[2] ?? '')) {
+                    throw new ServerSubuserExistsException(trans('exceptions.subusers.subuser_exists'));
+                }
+
+                throw $exception;
+            }
         });
     }
 }

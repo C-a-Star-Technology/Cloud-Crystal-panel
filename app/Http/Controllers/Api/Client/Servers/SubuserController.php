@@ -138,6 +138,8 @@ class SubuserController extends ClientApiController
             ->property('revoked', true);
 
         $log->transaction(function () use ($server, $subuser) {
+            // Remove any legacy duplicates without sending multiple removal notifications.
+            $server->subusers()->where('user_id', $subuser->user_id)->whereKeyNot($subuser->id)->delete();
             $subuser->delete();
 
             RevokeSftpAccessJob::dispatch($subuser->user->uuid, $server);
