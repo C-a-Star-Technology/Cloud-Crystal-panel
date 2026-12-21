@@ -9,6 +9,7 @@ use Pterodactyl\Models\User;
 use Illuminate\Http\JsonResponse;
 use Pterodactyl\Facades\Activity;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class LoginController extends AbstractLoginController
@@ -42,6 +43,9 @@ class LoginController extends AbstractLoginController
             /** @var User $user */
             $user = User::query()->where($this->getField($username), $username)->firstOrFail();
         } catch (ModelNotFoundException) {
+            // Match the configured password work factor even when there is no stored hash to verify.
+            Hash::make('dummy-password');
+
             $this->sendFailedLoginResponse($request);
         }
 
