@@ -16,13 +16,15 @@ class RevocationListener implements SubscribesToEvents
     {
         $user = $event->user;
 
-        // Look at all of the nodes that a user is associated with and trigger a job
-        // that disconnects them from websockets and SFTP.
-        Node::query()
-            ->whereIn('nodes.id', $user->accessibleServers()->select('servers.node_id')->distinct())
-            ->chunk(50, function (Collection $nodes) use ($user) {
-                $nodes->each(fn (Node $node) => RevokeSftpAccessJob::dispatch($user->uuid, $node));
-            });
+        // Root administrators can open SFTP sessions without owning or sharing a server.
+        $nodes = Node::query();
+        if (!$user->root_admin && !($event instanceof PasswordChanged && $event->wasRootAdmin)) {
+            $nodes->whereIn('nodes.id', $user->accessibleServers()->select('servers.node_id')->distinct());
+        }
+
+        $nodes->chunk(50, function (Collection $nodes) use ($user) {
+            $nodes->each(fn (Node $node) => RevokeSftpAccessJob::dispatch($user->uuid, $node));
+        });
     }
 
     public function subscribe(Dispatcher $events): void

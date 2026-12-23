@@ -31,10 +31,11 @@ class UserUpdateService
             unset($data['password']);
         }
 
+        $wasRootAdmin = $user->root_admin;
         $user->forceFill($data)->saveOrFail();
 
         if (isset($data['password'])) {
-            PasswordChanged::dispatch($user);
+            PasswordChanged::dispatch($user, $wasRootAdmin);
         }
 
         return $user->refresh();
