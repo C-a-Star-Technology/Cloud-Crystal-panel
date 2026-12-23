@@ -60,7 +60,8 @@ class ResetPasswordController extends Controller
             return $this->sendResetResponse();
         }
 
-        throw new DisplayException(trans($response));
+        // Do not disclose whether the email belongs to an account.
+        throw new DisplayException(trans($response === Password::INVALID_USER ? Password::INVALID_TOKEN : $response));
     }
 
     /**
