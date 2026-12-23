@@ -127,7 +127,7 @@ class ServerDetailsController extends Controller
             // at this point in the process.
             Server::query()->where('node_id', $node->id)
                 ->whereIn('status', [Server::STATUS_INSTALLING, Server::STATUS_RESTORING_BACKUP])
-                ->update(['status' => null]);
+                ->update(['status' => null, 'restoring_backup_uuid' => null]);
         });
 
         return new JsonResponse([], JsonResponse::HTTP_NO_CONTENT);

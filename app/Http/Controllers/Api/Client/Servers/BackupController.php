@@ -220,7 +220,17 @@ class BackupController extends ClientApiController
 
             // Update the status right away for the server so that we know not to allow certain
             // actions against it via the Panel API.
-            $server->update(['status' => Server::STATUS_RESTORING_BACKUP]);
+            $updated = Server::query()->whereKey($server->getKey())
+                ->where('node_id', $server->node_id)
+                ->whereNull('status')
+                ->update([
+                    'status' => Server::STATUS_RESTORING_BACKUP,
+                    'restoring_backup_uuid' => $backup->uuid,
+                ]);
+
+            if ($updated !== 1) {
+                throw new BadRequestHttpException('This server is not currently in a state that allows for a backup to be restored.');
+            }
 
             $this->daemonRepository->setServer($server)->restore($backup, $url ?? null, $request->input('truncate'));
         });
