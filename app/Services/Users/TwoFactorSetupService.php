@@ -3,9 +3,11 @@
 namespace Pterodactyl\Services\Users;
 
 use Pterodactyl\Models\User;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Pterodactyl\Contracts\Repository\UserRepositoryInterface;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class TwoFactorSetupService
 {
@@ -16,6 +18,7 @@ class TwoFactorSetupService
      */
     public function __construct(
         private ConfigRepository $config,
+        private ConnectionInterface $connection,
         private Encrypter $encrypter,
         private UserRepositoryInterface $repository,
     ) {
@@ -26,6 +29,7 @@ class TwoFactorSetupService
      * QR code URL. This URL will need to be attached to a QR generating service in
      * order to function.
      *
+     * @throws \Throwable
      * @throws \Pterodactyl\Exceptions\Model\DataValidationException
      * @throws \Pterodactyl\Exceptions\Repository\RecordNotFoundException
      */
@@ -40,9 +44,18 @@ class TwoFactorSetupService
             throw new \RuntimeException($exception->getMessage(), 0, $exception);
         }
 
-        $this->repository->withoutFreshModel()->update($user->id, [
-            'totp_secret' => $this->encrypter->encrypt($secret),
-        ]);
+        $this->connection->transaction(function () use ($user, $secret) {
+            // Serialize setup with enrollment before checking whether the secret can be replaced.
+            $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($user->use_totp) {
+                throw new BadRequestHttpException('Two-factor authentication is already enabled on this account.');
+            }
+
+            $this->repository->withoutFreshModel()->update($user->id, [
+                'totp_secret' => $this->encrypter->encrypt($secret),
+            ]);
+        });
 
         $company = urlencode(preg_replace('/\s/', '', $this->config->get('app.name')));
 

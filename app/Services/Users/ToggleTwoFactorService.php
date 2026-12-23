@@ -37,15 +37,18 @@ class ToggleTwoFactorService
      */
     public function handle(User $user, string $token, ?bool $toggleState = null): array
     {
-        $secret = $this->encrypter->decrypt($user->totp_secret);
+        return $this->connection->transaction(function () use ($user, $token, $toggleState) {
+            $user = $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-        $isValidToken = $this->google2FA->verifyKey($secret, $token, config()->get('pterodactyl.auth.2fa.window'));
+            if ($user->totp_secret === null) {
+                throw new TwoFactorAuthenticationTokenInvalid();
+            }
 
-        if (!$isValidToken) {
-            throw new TwoFactorAuthenticationTokenInvalid();
-        }
+            $secret = $this->encrypter->decrypt($user->totp_secret);
+            if (!$this->google2FA->verifyKey($secret, $token, config()->get('pterodactyl.auth.2fa.window'))) {
+                throw new TwoFactorAuthenticationTokenInvalid();
+            }
 
-        return $this->connection->transaction(function () use ($user, $toggleState) {
             // Now that we're enabling 2FA on the account, generate 10 recovery tokens for the account
             // and store them hashed in the database. We'll return them to the caller so that the user
             // can see and save them.
@@ -57,17 +60,17 @@ class ToggleTwoFactorService
             if ((!$toggleState && !$user->use_totp) || $toggleState) {
                 $inserts = [];
                 for ($i = 0; $i < 10; ++$i) {
-                    $token = Str::random(10);
+                    $recoveryToken = Str::random(10);
 
                     $inserts[] = [
                         'user_id' => $user->id,
-                        'token' => password_hash($token, PASSWORD_DEFAULT),
+                        'token' => password_hash($recoveryToken, PASSWORD_DEFAULT),
                         // insert() won't actually set the time on the models, so make sure we do this
                         // manually here.
                         'created_at' => Carbon::now(),
                     ];
 
-                    $tokens[] = $token;
+                    $tokens[] = $recoveryToken;
                 }
 
                 // Before inserting any new records make sure all of the old ones are deleted to avoid
