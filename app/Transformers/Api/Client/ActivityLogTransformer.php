@@ -3,6 +3,7 @@
 namespace Pterodactyl\Transformers\Api\Client;
 
 use Illuminate\Support\Str;
+use Illuminate\Support\Collection;
 use Pterodactyl\Models\User;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\ActivityLog;
@@ -63,17 +64,21 @@ class ActivityLogTransformer extends BaseClientTransformer
         return $this->item($actor, $this->makeTransformer(UserTransformer::class), User::RESOURCE_NAME);
     }
 
+    private function visibleProperties(ActivityLog $model): Collection
+    {
+        $properties = $model->properties ?? collect();
+
+        // Older startup edit records can still contain credentials.
+        return $model->event === 'server:startup.edit' ? $properties->except(['old', 'new']) : $properties;
+    }
+
     /**
      * Transforms any array values in the properties into a countable field for easier
      * use within the translation outputs.
      */
     protected function properties(ActivityLog $model): object
     {
-        if (!$model->properties || $model->properties->isEmpty()) {
-            return (object) [];
-        }
-
-        $properties = $model->properties
+        $properties = $this->visibleProperties($model)
             ->mapWithKeys(function ($value, $key) use ($model) {
                 if ($key === 'ip' && !optional($model->actor)->is($this->request->user())) {
                     return [$key => '[hidden]'];
@@ -110,7 +115,8 @@ class ActivityLogTransformer extends BaseClientTransformer
      */
     protected function hasAdditionalMetadata(ActivityLog $model): bool
     {
-        if (is_null($model->properties) || $model->properties->isEmpty()) {
+        $properties = $this->visibleProperties($model);
+        if ($properties->isEmpty()) {
             return false;
         }
 
@@ -118,7 +124,7 @@ class ActivityLogTransformer extends BaseClientTransformer
         preg_match_all('/:(?<key>[\w.-]+\w)(?:[^\w:]?|$)/', $str, $matches);
 
         $exclude = array_merge($matches['key'], ['ip', 'useragent', 'using_sftp']);
-        foreach ($model->properties->keys() as $key) {
+        foreach ($properties->keys() as $key) {
             if (!in_array($key, $exclude, true)) {
                 return true;
             }
