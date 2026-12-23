@@ -4,12 +4,22 @@ namespace Pterodactyl\Transformers\Api\Client;
 
 use Illuminate\Support\Str;
 use Pterodactyl\Models\User;
+use Pterodactyl\Models\Server;
 use Pterodactyl\Models\ActivityLog;
 use Illuminate\Database\Eloquent\Model;
 
 class ActivityLogTransformer extends BaseClientTransformer
 {
     protected array $availableIncludes = ['actor'];
+
+    private ?Server $server = null;
+
+    public function forServer(Server $server): self
+    {
+        $this->server = $server;
+
+        return $this;
+    }
 
     public function getResourceName(): string
     {
@@ -36,11 +46,21 @@ class ActivityLogTransformer extends BaseClientTransformer
 
     public function includeActor(ActivityLog $model)
     {
-        if (!$model->actor instanceof User) {
+        $actor = $model->actor;
+        if (!$actor instanceof User) {
             return $this->null();
         }
 
-        return $this->item($model->actor, $this->makeTransformer(UserTransformer::class), User::RESOURCE_NAME);
+        // Stored activity can reference users who are not members of this server.
+        if (
+            $this->server && !$this->getUser()->root_admin
+            && $actor->id !== $this->server->owner_id
+            && !$this->server->subusers->contains('user_id', $actor->id)
+        ) {
+            return $this->null();
+        }
+
+        return $this->item($actor, $this->makeTransformer(UserTransformer::class), User::RESOURCE_NAME);
     }
 
     /**
