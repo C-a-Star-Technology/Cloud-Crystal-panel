@@ -23,10 +23,15 @@ class AllocationDeletionService
      */
     public function handle(Allocation $allocation): int
     {
-        if (!is_null($allocation->server_id)) {
+        $deleted = $this->repository->deleteWhere([
+            'id' => $allocation->id,
+            'server_id' => null,
+        ]);
+
+        if ($deleted === 0) {
             throw new ServerUsingAllocationException(trans('exceptions.allocations.server_using'));
         }
 
-        return $this->repository->delete($allocation->id);
+        return $deleted;
     }
 }
