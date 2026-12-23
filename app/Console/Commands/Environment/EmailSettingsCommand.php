@@ -114,10 +114,10 @@ class EmailSettingsCommand extends Command
             $this->config->get('services.mailgun.domain')
         );
 
-        $this->variables['MAILGUN_SECRET'] = $this->option('password') ?? $this->ask(
+        $this->variables['MAILGUN_SECRET'] = $this->option('password') ?? $this->secret(
             trans('command/messages.environment.mail.ask_mailgun_secret'),
-            $this->config->get('services.mailgun.secret')
-        );
+            false
+        ) ?? $this->config->get('services.mailgun.secret');
 
         $this->variables['MAILGUN_ENDPOINT'] = $this->option('endpoint') ?? $this->ask(
             trans('command/messages.environment.mail.ask_mailgun_endpoint'),
@@ -130,10 +130,10 @@ class EmailSettingsCommand extends Command
      */
     private function setupMandrillDriverVariables()
     {
-        $this->variables['MANDRILL_SECRET'] = $this->option('password') ?? $this->ask(
+        $this->variables['MANDRILL_SECRET'] = $this->option('password') ?? $this->secret(
             trans('command/messages.environment.mail.ask_mandrill_secret'),
-            $this->config->get('services.mandrill.secret')
-        );
+            false
+        ) ?? $this->config->get('services.mandrill.secret');
     }
 
     /**
@@ -144,9 +144,9 @@ class EmailSettingsCommand extends Command
         $this->variables['MAIL_DRIVER'] = 'smtp';
         $this->variables['MAIL_HOST'] = 'smtp.postmarkapp.com';
         $this->variables['MAIL_PORT'] = 587;
-        $this->variables['MAIL_USERNAME'] = $this->variables['MAIL_PASSWORD'] = $this->option('username') ?? $this->ask(
+        $this->variables['MAIL_USERNAME'] = $this->variables['MAIL_PASSWORD'] = $this->option('username') ?? $this->secret(
             trans('command/messages.environment.mail.ask_postmark_username'),
-            $this->config->get('mail.username')
-        );
+            false
+        ) ?? $this->config->get('mail.username');
     }
 }
