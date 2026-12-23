@@ -34,11 +34,13 @@ class BuildModificationService
     {
         /** @var Server $server */
         $server = $this->connection->transaction(function () use ($server, $data) {
+            // Share the client allocation lock order before checking or replacing the primary.
+            $server = Server::query()->lockForUpdate()->findOrFail($server->id);
             $this->processAllocations($server, $data);
 
             if (isset($data['allocation_id']) && $data['allocation_id'] != $server->allocation_id) {
                 try {
-                    Allocation::query()->where('id', $data['allocation_id'])->where('server_id', $server->id)->firstOrFail();
+                    Allocation::query()->where('id', $data['allocation_id'])->where('server_id', $server->id)->lockForUpdate()->firstOrFail();
                 } catch (ModelNotFoundException) {
                     throw new DisplayException('The requested default allocation is not currently assigned to this server.');
                 }
@@ -105,7 +107,7 @@ class BuildModificationService
                 // If we are attempting to remove the default allocation for the server, see if we can reassign
                 // to the first provided value in add_allocations. If there is no new first allocation then we
                 // will throw an exception back.
-                if ($allocation === ($data['allocation_id'] ?? $server->allocation_id)) {
+                if ((int) $allocation === (int) ($data['allocation_id'] ?? $server->allocation_id)) {
                     if (empty($freshlyAllocated)) {
                         throw new DisplayException('You are attempting to delete the default allocation for this server but there is no fallback allocation to use.');
                     }
