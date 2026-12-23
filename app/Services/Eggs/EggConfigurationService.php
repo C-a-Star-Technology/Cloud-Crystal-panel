@@ -120,87 +120,34 @@ class EggConfigurationService
         return $response;
     }
 
-    /**
-     * Replaces the legacy modifies from eggs with their new counterpart. The legacy Daemon would
-     * set SERVER_MEMORY, SERVER_IP, and SERVER_PORT with their respective values on the Daemon
-     * side. Ensure that anything referencing those properly replaces them with the matching config
-     * value.
-     */
-    protected function replaceLegacyModifiers(string $key, string $value): string
-    {
-        switch ($key) {
-            case 'config.docker.interface':
-                $replace = 'config.docker.network.interface';
-                break;
-            case 'server.build.env.SERVER_MEMORY':
-            case 'env.SERVER_MEMORY':
-                $replace = 'server.build.memory';
-                break;
-            case 'server.build.env.SERVER_IP':
-            case 'env.SERVER_IP':
-                $replace = 'server.build.default.ip';
-                break;
-            case 'server.build.env.SERVER_PORT':
-            case 'env.SERVER_PORT':
-                $replace = 'server.build.default.port';
-                break;
-            default:
-                // By default, we don't need to change anything, only if we ended up matching a specific legacy item.
-                $replace = $key;
-        }
-
-        return str_replace("{{{$key}}}", "{{{$replace}}}", $value);
-    }
-
     protected function matchAndReplaceKeys(mixed $value, array $structure): mixed
     {
-        preg_match_all('/{{(?<key>[\w.-]*)}}/', $value, $matches);
-
-        foreach ($matches['key'] as $key) {
-            // Matched something in {{server.X}} format, now replace that with the actual
-            // value from the server properties.
-            //
-            // The Daemon supports server.X, env.X, and config.X placeholders.
-            if (!Str::startsWith($key, ['server.', 'env.', 'config.'])) {
-                continue;
-            }
-
-            // Don't do a replacement on anything that is not a string, we don't want to unintentionally
-            // modify the resulting output.
-            if (!is_string($value)) {
-                continue;
-            }
-
-            $value = $this->replaceLegacyModifiers($key, $value);
-
-            // We don't want to do anything with config keys since the Daemon will need to handle
-            // that. For example, the Spigot egg uses "config.docker.interface" to identify the Docker
-            // interface to proxy through, but the Panel would be unaware of that.
-            if (Str::startsWith($key, 'config.')) {
-                continue;
-            }
-
-            // Replace anything starting with "server." with the value out of the server configuration
-            // array that used to be created for the old daemon.
-            if (Str::startsWith($key, 'server.')) {
-                $plucked = Arr::get($structure, preg_replace('/^server\./', '', $key), '');
-
-                $value = str_replace("{{{$key}}}", $plucked, $value);
-                continue;
-            }
-
-            // Finally, replace anything starting with env. with the expected environment
-            // variable from the server configuration.
-            $plucked = Arr::get(
-                $structure,
-                preg_replace('/^env\./', 'build.env.', $key),
-                ''
-            );
-
-            $value = str_replace("{{{$key}}}", $plucked, $value);
+        if (!is_string($value)) {
+            return $value;
         }
 
-        return $value;
+        // Only interpret placeholders in the original template. Inserted values are data.
+        return preg_replace_callback('/{{(?<key>[\w.-]*)}}/', static function (array $match) use ($structure): string {
+            // The legacy Daemon set these environment variables from the server configuration.
+            $key = match ($match['key']) {
+                'config.docker.interface' => 'config.docker.network.interface',
+                'server.build.env.SERVER_MEMORY', 'env.SERVER_MEMORY' => 'server.build.memory',
+                'server.build.env.SERVER_IP', 'env.SERVER_IP' => 'server.build.default.ip',
+                'server.build.env.SERVER_PORT', 'env.SERVER_PORT' => 'server.build.default.port',
+                default => $match['key'],
+            };
+
+            if (Str::startsWith($key, 'server.')) {
+                return (string) Arr::get($structure, substr($key, strlen('server.')), '');
+            }
+
+            if (Str::startsWith($key, 'env.')) {
+                return (string) Arr::get($structure, 'build.env.' . substr($key, strlen('env.')), '');
+            }
+
+            // Wings handles config placeholders. Leave those and unknown placeholders intact.
+            return "{{{$key}}}";
+        }, $value) ?? $value;
     }
 
     /**
