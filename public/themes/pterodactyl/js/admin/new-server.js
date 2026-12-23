@@ -118,19 +118,26 @@ $('#pEggId').on('change', function (event) {
     const variableIds = {};
     $('#appendVariablesTo').html('');
     $.each(_.get(objectChain, 'variables', []), function (i, item) {
-        variableIds[item.env_variable] = 'var_ref_' + item.id;
+        const id = 'var_ref_' + item.id;
+        variableIds[item.env_variable] = id;
 
         let isRequired = (item.required === 1) ? '<span class="label label-danger">Required</span> ' : '';
-        let dataAppend = ' \
+        const row = $(' \
             <div class="form-group col-sm-6"> \
-                <label for="var_ref_' + escapeHtml(item.id) + '" class="control-label">' + isRequired + escapeHtml(item.name) + '</label> \
-                <input type="text" id="var_ref_' + escapeHtml(item.id) + '" autocomplete="off" name="environment[' + escapeHtml(item.env_variable) + ']" class="form-control" value="' + escapeHtml(item.default_value) + '" /> \
+                <label class="control-label">' + isRequired + escapeHtml(item.name) + '</label> \
+                <input type="text" autocomplete="off" class="form-control" /> \
                 <p class="text-muted small">' + escapeHtml(item.description) + '<br /> \
                 <strong>Access in Startup:</strong> <code>{{' + escapeHtml(item.env_variable) + '}}</code><br /> \
                 <strong>Validation Rules:</strong> <code>' + escapeHtml(item.rules) + '</code></small></p> \
             </div> \
-        ';
-        $('#appendVariablesTo').append(dataAppend);
+        ');
+        row.find('label').attr('for', id);
+        row.find('input').attr({
+            id: id,
+            name: 'environment[' + item.env_variable + ']',
+            value: item.default_value,
+        });
+        $('#appendVariablesTo').append(row);
     });
 
     // If you receive a warning on this line, it should be fine to ignore. this function is

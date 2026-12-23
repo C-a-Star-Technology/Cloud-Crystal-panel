@@ -338,7 +338,7 @@
         // نهاية الاحتفاظ بـ 'متغيرات الخدمة'
     </script>
 
-    {!! Theme::js('js/admin/new-server.js?v=20220530') !!}
+    {!! Theme::js('js/admin/new-server.js?v=20261221') !!}
 
     <script type="application/javascript">
         $(document).ready(function() {
